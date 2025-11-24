@@ -64,7 +64,7 @@
                             </td>
                             <td class="jexi-num"><?php echo number_format($page->visitors); ?></td>
                             <td class="jexi-num"><?php echo number_format($page->views); ?></td>
-                            <td class="jexi-num"><?php echo $this->format_duration($page->avg_time ?? 0); ?></td>
+                            <td class="jexi-num"><?php echo jexi_pro_format_duration($page->avg_time ?? 0); ?></td>
                             <td class="jexi-num"><?php echo number_format($page->entrances ?? 0); ?></td>
                             <td class="jexi-num"><?php echo number_format($page->exits ?? 0); ?></td>
                             <td class="jexi-actions">

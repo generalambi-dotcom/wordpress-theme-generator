@@ -42,7 +42,7 @@
                                     </td>
                                     <td class="jexi-num"><?php echo number_format($device->sessions); ?></td>
                                     <td class="jexi-num"><?php echo $device->percentage; ?>%</td>
-                                    <td class="jexi-num"><?php echo $this->format_duration($device->avg_duration ?? 0); ?></td>
+                                    <td class="jexi-num"><?php echo jexi_pro_format_duration($device->avg_duration ?? 0); ?></td>
                                     <td class="jexi-num"><?php echo round($device->bounce_rate ?? 0, 1); ?>%</td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -84,7 +84,7 @@
                                     <td><?php echo esc_html($browser->name); ?></td>
                                     <td class="jexi-num"><?php echo number_format($browser->sessions); ?></td>
                                     <td class="jexi-num"><?php echo $browser->percentage; ?>%</td>
-                                    <td class="jexi-num"><?php echo $this->format_duration($browser->avg_duration ?? 0); ?></td>
+                                    <td class="jexi-num"><?php echo jexi_pro_format_duration($browser->avg_duration ?? 0); ?></td>
                                     <td class="jexi-num"><?php echo round($browser->bounce_rate ?? 0, 1); ?>%</td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -126,7 +126,7 @@
                                     <td><?php echo esc_html($os->name); ?></td>
                                     <td class="jexi-num"><?php echo number_format($os->sessions); ?></td>
                                     <td class="jexi-num"><?php echo $os->percentage; ?>%</td>
-                                    <td class="jexi-num"><?php echo $this->format_duration($os->avg_duration ?? 0); ?></td>
+                                    <td class="jexi-num"><?php echo jexi_pro_format_duration($os->avg_duration ?? 0); ?></td>
                                     <td class="jexi-num"><?php echo round($os->bounce_rate ?? 0, 1); ?>%</td>
                                 </tr>
                                 <?php endforeach; ?>

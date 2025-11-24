@@ -120,6 +120,48 @@ class Jexi_Pro_Campaigns {
     }
 
     /**
+     * Get campaigns grouped by medium
+     */
+    public function get_by_medium($start_date, $end_date, $limit = 10) {
+        global $wpdb;
+        $sessions_table = Jexi_Pro_Database::get_table('sessions');
+
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT utm_medium, COUNT(DISTINCT visitor_id) as visitors, COUNT(*) as sessions
+            FROM {$sessions_table}
+            WHERE created_at BETWEEN %s AND %s
+            AND utm_medium != '' AND utm_medium IS NOT NULL
+            GROUP BY utm_medium
+            ORDER BY sessions DESC
+            LIMIT %d",
+            $start_date . ' 00:00:00',
+            $end_date . ' 23:59:59',
+            $limit
+        ));
+    }
+
+    /**
+     * Get campaigns grouped by source
+     */
+    public function get_by_source($start_date, $end_date, $limit = 10) {
+        global $wpdb;
+        $sessions_table = Jexi_Pro_Database::get_table('sessions');
+
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT utm_source, COUNT(DISTINCT visitor_id) as visitors, COUNT(*) as sessions
+            FROM {$sessions_table}
+            WHERE created_at BETWEEN %s AND %s
+            AND utm_source != '' AND utm_source IS NOT NULL
+            GROUP BY utm_source
+            ORDER BY sessions DESC
+            LIMIT %d",
+            $start_date . ' 00:00:00',
+            $end_date . ' 23:59:59',
+            $limit
+        ));
+    }
+
+    /**
      * Get UTM values for filters
      */
     public function get_utm_values($type = 'source') {

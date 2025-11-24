@@ -279,6 +279,26 @@ class Jexi_Pro_Ecommerce {
     }
 
     /**
+     * Get recent orders
+     */
+    public function get_recent_orders($start_date, $end_date, $limit = 20) {
+        global $wpdb;
+        $conversions_table = Jexi_Pro_Database::get_table('conversions');
+
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT order_id, platform, net_total, utm_source, utm_medium, utm_campaign,
+                    referrer_domain, landing_page, created_at
+            FROM {$conversions_table}
+            WHERE created_at BETWEEN %s AND %s
+            ORDER BY created_at DESC
+            LIMIT %d",
+            $start_date . ' 00:00:00',
+            $end_date . ' 23:59:59',
+            $limit
+        ));
+    }
+
+    /**
      * Get eCommerce chart data
      */
     public function get_chart_data($start_date, $end_date, $metric = 'revenue') {

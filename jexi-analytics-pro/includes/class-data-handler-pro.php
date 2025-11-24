@@ -63,7 +63,7 @@ class Jexi_Pro_Data_Handler {
             ),
             'avg_duration' => array(
                 'value' => intval($current->avg_duration ?? 0),
-                'formatted' => $this->format_duration($current->avg_duration ?? 0),
+                'formatted' => jexi_pro_format_duration($current->avg_duration ?? 0),
                 'change' => $this->calculate_change($current->avg_duration ?? 0, $previous->avg_duration ?? 0)
             ),
             'bounce_rate' => array(
@@ -139,30 +139,32 @@ class Jexi_Pro_Data_Handler {
     public function get_top_pages($start_date, $end_date, $limit = 10, $offset = 0) {
         global $wpdb;
         $views_table = Jexi_Pro_Database::get_table('views');
-        $sessions_table = Jexi_Pro_Database::get_table('sessions');
 
-        $results = $wpdb->get_results($wpdb->prepare(
-            "SELECT v.page_id, v.page_title, v.page_url, v.page_type,
-                    COUNT(DISTINCT v.visitor_id) as visitors,
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT page_id, page_title, page_url, page_type,
+                    COUNT(DISTINCT visitor_id) as visitors,
                     COUNT(*) as views,
-                    AVG(v.time_on_page) as avg_time,
-                    SUM(v.is_entrance) as entrances,
-                    SUM(v.is_exit) as exits
-            FROM {$views_table} v
-            WHERE v.created_at BETWEEN %s AND %s
-            GROUP BY v.page_url
+                    AVG(time_on_page) as avg_time,
+                    SUM(is_entrance) as entrances,
+                    SUM(is_exit) as exits
+            FROM {$views_table}
+            WHERE created_at BETWEEN %s AND %s
+            GROUP BY page_url
             ORDER BY views DESC
             LIMIT %d OFFSET %d",
             $start_date . ' 00:00:00', $end_date . ' 23:59:59',
             $limit, $offset
         ));
+    }
 
-        $total = $wpdb->get_var($wpdb->prepare(
+    public function get_total_pages_count($start_date, $end_date) {
+        global $wpdb;
+        $views_table = Jexi_Pro_Database::get_table('views');
+
+        return intval($wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(DISTINCT page_url) FROM {$views_table} WHERE created_at BETWEEN %s AND %s",
             $start_date . ' 00:00:00', $end_date . ' 23:59:59'
-        ));
-
-        return array('data' => $results, 'total' => intval($total));
+        )));
     }
 
     public function get_referrers($start_date, $end_date, $type = 'all', $limit = 10) {
@@ -174,7 +176,7 @@ class Jexi_Pro_Data_Handler {
             $type_condition = $wpdb->prepare(' AND referrer_type = %s', $type);
         }
 
-        $results = $wpdb->get_results($wpdb->prepare(
+        return $wpdb->get_results($wpdb->prepare(
             "SELECT referrer_domain, referrer_type,
                     COUNT(DISTINCT visitor_id) as visitors,
                     COUNT(*) as sessions,
@@ -184,23 +186,26 @@ class Jexi_Pro_Data_Handler {
             FROM {$sessions_table}
             WHERE created_at BETWEEN %s AND %s
             AND referrer_domain IS NOT NULL AND referrer_domain != ''
-            AND referrer_type != 'internal' {$type_condition}
+            {$type_condition}
             GROUP BY referrer_domain
             ORDER BY sessions DESC
             LIMIT %d",
             $start_date . ' 00:00:00', $end_date . ' 23:59:59', $limit
         ));
+    }
 
-        $by_type = $wpdb->get_results($wpdb->prepare(
+    public function get_referrers_by_type($start_date, $end_date) {
+        global $wpdb;
+        $sessions_table = Jexi_Pro_Database::get_table('sessions');
+
+        return $wpdb->get_results($wpdb->prepare(
             "SELECT referrer_type, COUNT(DISTINCT visitor_id) as visitors, COUNT(*) as sessions
             FROM {$sessions_table}
-            WHERE created_at BETWEEN %s AND %s AND referrer_type != 'internal'
+            WHERE created_at BETWEEN %s AND %s
             GROUP BY referrer_type
             ORDER BY sessions DESC",
             $start_date . ' 00:00:00', $end_date . ' 23:59:59'
         ));
-
-        return array('referrers' => $results, 'by_type' => $by_type);
     }
 
     public function get_geographic($start_date, $end_date, $type = 'countries', $limit = 10) {
@@ -232,30 +237,74 @@ class Jexi_Pro_Data_Handler {
         ));
     }
 
-    public function get_devices($start_date, $end_date, $type = 'browsers', $limit = 10) {
+    public function get_devices_by_type($start_date, $end_date) {
         global $wpdb;
         $sessions_table = Jexi_Pro_Database::get_table('sessions');
 
-        $group_field = $type === 'browsers' ? 'browser' : ($type === 'os' ? 'os' : 'device_type');
-
         $results = $wpdb->get_results($wpdb->prepare(
-            "SELECT {$group_field} as name,
+            "SELECT device_type as name,
                     COUNT(DISTINCT visitor_id) as visitors,
                     COUNT(*) as sessions,
                     AVG(duration) as avg_duration,
                     SUM(is_bounce) / NULLIF(COUNT(*), 0) * 100 as bounce_rate
             FROM {$sessions_table}
-            WHERE created_at BETWEEN %s AND %s AND {$group_field} IS NOT NULL AND {$group_field} != ''
-            GROUP BY {$group_field}
+            WHERE created_at BETWEEN %s AND %s AND device_type IS NOT NULL
+            GROUP BY device_type
+            ORDER BY sessions DESC",
+            $start_date . ' 00:00:00', $end_date . ' 23:59:59'
+        ));
+
+        $total = array_sum(array_column($results, 'sessions'));
+        foreach ($results as &$row) {
+            $row->percentage = $total > 0 ? round(($row->sessions / $total) * 100, 1) : 0;
+        }
+
+        return $results;
+    }
+
+    public function get_browsers($start_date, $end_date, $limit = 10) {
+        global $wpdb;
+        $sessions_table = Jexi_Pro_Database::get_table('sessions');
+
+        $results = $wpdb->get_results($wpdb->prepare(
+            "SELECT browser as name,
+                    COUNT(DISTINCT visitor_id) as visitors,
+                    COUNT(*) as sessions,
+                    AVG(duration) as avg_duration,
+                    SUM(is_bounce) / NULLIF(COUNT(*), 0) * 100 as bounce_rate
+            FROM {$sessions_table}
+            WHERE created_at BETWEEN %s AND %s AND browser IS NOT NULL AND browser != ''
+            GROUP BY browser
             ORDER BY sessions DESC LIMIT %d",
             $start_date . ' 00:00:00', $end_date . ' 23:59:59', $limit
         ));
 
-        $total = $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$sessions_table} WHERE created_at BETWEEN %s AND %s",
-            $start_date . ' 00:00:00', $end_date . ' 23:59:59'
+        $total = array_sum(array_column($results, 'sessions'));
+        foreach ($results as &$row) {
+            $row->percentage = $total > 0 ? round(($row->sessions / $total) * 100, 1) : 0;
+        }
+
+        return $results;
+    }
+
+    public function get_operating_systems($start_date, $end_date, $limit = 10) {
+        global $wpdb;
+        $sessions_table = Jexi_Pro_Database::get_table('sessions');
+
+        $results = $wpdb->get_results($wpdb->prepare(
+            "SELECT os as name,
+                    COUNT(DISTINCT visitor_id) as visitors,
+                    COUNT(*) as sessions,
+                    AVG(duration) as avg_duration,
+                    SUM(is_bounce) / NULLIF(COUNT(*), 0) * 100 as bounce_rate
+            FROM {$sessions_table}
+            WHERE created_at BETWEEN %s AND %s AND os IS NOT NULL AND os != ''
+            GROUP BY os
+            ORDER BY sessions DESC LIMIT %d",
+            $start_date . ' 00:00:00', $end_date . ' 23:59:59', $limit
         ));
 
+        $total = array_sum(array_column($results, 'sessions'));
         foreach ($results as &$row) {
             $row->percentage = $total > 0 ? round(($row->sessions / $total) * 100, 1) : 0;
         }
@@ -267,12 +316,24 @@ class Jexi_Pro_Data_Handler {
         if ($previous == 0) return $current > 0 ? 100 : 0;
         return round((($current - $previous) / $previous) * 100, 1);
     }
+}
 
-    private function format_duration($seconds) {
+/**
+ * Global helper function for formatting duration
+ */
+if (!function_exists('jexi_pro_format_duration')) {
+    function jexi_pro_format_duration($seconds) {
         $seconds = intval($seconds);
-        if ($seconds < 60) return '0:' . str_pad($seconds, 2, '0', STR_PAD_LEFT);
-        $minutes = floor($seconds / 60);
-        $remaining = $seconds % 60;
-        return $minutes . ':' . str_pad($remaining, 2, '0', STR_PAD_LEFT);
+        if ($seconds < 60) {
+            return $seconds . 's';
+        } elseif ($seconds < 3600) {
+            $minutes = floor($seconds / 60);
+            $secs = $seconds % 60;
+            return $minutes . 'm ' . $secs . 's';
+        } else {
+            $hours = floor($seconds / 3600);
+            $minutes = floor(($seconds % 3600) / 60);
+            return $hours . 'h ' . $minutes . 'm';
+        }
     }
 }

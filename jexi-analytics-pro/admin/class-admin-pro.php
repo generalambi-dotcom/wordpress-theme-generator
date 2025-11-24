@@ -53,7 +53,7 @@ class Jexi_Pro_Admin {
             'jexi-pro-forms' => __('Forms', 'jexi-analytics-pro'),
             'jexi-pro-clicks' => __('Clicks', 'jexi-analytics-pro'),
             'jexi-pro-realtime' => __('Real-Time', 'jexi-analytics-pro'),
-            'jexi-pro-gsc' => __('Search Console', 'jexi-analytics-pro'),
+            'jexi-pro-search-console' => __('Search Console', 'jexi-analytics-pro'),
             'jexi-pro-email-reports' => __('Email Reports', 'jexi-analytics-pro'),
             'jexi-pro-settings' => __('Settings', 'jexi-analytics-pro')
         );
@@ -74,7 +74,7 @@ class Jexi_Pro_Admin {
         wp_enqueue_style('jexi-pro-admin', JEXI_PRO_PLUGIN_URL . 'assets/css/admin-pro.css', array(), JEXI_PRO_VERSION);
 
         wp_localize_script('jexi-pro-admin', 'jexiProAdmin', array(
-            'ajax_url' => admin_url('admin-ajax.php'),
+            'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('jexi_pro_admin'),
             'strings' => array(
                 'loading' => __('Loading...', 'jexi-analytics-pro'),
@@ -109,48 +109,91 @@ class Jexi_Pro_Admin {
         return array('range' => $range, 'start' => $start_date, 'end' => $end_date);
     }
 
+    /**
+     * Format duration in seconds to human readable format
+     */
+    public function format_duration($seconds) {
+        $seconds = intval($seconds);
+        if ($seconds < 60) {
+            return $seconds . 's';
+        } elseif ($seconds < 3600) {
+            $minutes = floor($seconds / 60);
+            $secs = $seconds % 60;
+            return $minutes . 'm ' . $secs . 's';
+        } else {
+            $hours = floor($seconds / 3600);
+            $minutes = floor(($seconds % 3600) / 60);
+            return $hours . 'h ' . $minutes . 'm';
+        }
+    }
+
     public function render_overview() {
         $date_range = $this->get_date_range();
-        $overview = new Jexi_Pro_Overview_Dashboard();
-        $modules = $overview->get_modules();
+        $modules = array(
+            array('id' => 'quick-stats', 'title' => __('Quick Stats', 'jexi-analytics-pro'), 'type' => 'stats'),
+            array('id' => 'visitors-views', 'title' => __('Visitors & Views', 'jexi-analytics-pro'), 'type' => 'chart'),
+            array('id' => 'top-pages', 'title' => __('Top Pages', 'jexi-analytics-pro'), 'type' => 'table'),
+            array('id' => 'top-referrers', 'title' => __('Top Referrers', 'jexi-analytics-pro'), 'type' => 'table'),
+            array('id' => 'new-returning', 'title' => __('New vs Returning', 'jexi-analytics-pro'), 'type' => 'pie'),
+            array('id' => 'top-countries', 'title' => __('Top Countries', 'jexi-analytics-pro'), 'type' => 'table'),
+            array('id' => 'geographic', 'title' => __('Geographic Distribution', 'jexi-analytics-pro'), 'type' => 'map'),
+            array('id' => 'top-campaigns', 'title' => __('Top Campaigns', 'jexi-analytics-pro'), 'type' => 'table'),
+            array('id' => 'busiest-time', 'title' => __('Busiest Time of Day', 'jexi-analytics-pro'), 'type' => 'heatmap'),
+            array('id' => 'recent-activity', 'title' => __('Recent Activity', 'jexi-analytics-pro'), 'type' => 'list')
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/overview.php';
     }
 
     public function render_pages() {
         $date_range = $this->get_date_range();
-        $stats = $this->data_handler->get_overview_stats($date_range['start'], $date_range['end']);
-        $pages = $this->data_handler->get_top_pages($date_range['start'], $date_range['end'], 50);
-        $chart = $this->data_handler->get_chart_data($date_range['start'], $date_range['end']);
+        $data = array(
+            'pages' => array(
+                'data' => $this->data_handler->get_top_pages($date_range['start'], $date_range['end'], 50),
+                'total' => $this->data_handler->get_total_pages_count($date_range['start'], $date_range['end'])
+            )
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/pages.php';
     }
 
     public function render_referrers() {
         $date_range = $this->get_date_range();
         $type = isset($_GET['type']) ? sanitize_text_field($_GET['type']) : 'all';
-        $referrers = $this->data_handler->get_referrers($date_range['start'], $date_range['end'], $type, 50);
+        $data = array(
+            'referrers' => $this->data_handler->get_referrers($date_range['start'], $date_range['end'], $type, 50),
+            'by_type' => $this->data_handler->get_referrers_by_type($date_range['start'], $date_range['end'])
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/referrers.php';
     }
 
     public function render_geographic() {
         $date_range = $this->get_date_range();
-        $type = isset($_GET['type']) ? sanitize_text_field($_GET['type']) : 'countries';
-        $geo = $this->data_handler->get_geographic($date_range['start'], $date_range['end'], $type, 50);
+        $type = isset($_GET['view']) ? sanitize_text_field($_GET['view']) : 'countries';
+        $data = array(
+            'type' => $type,
+            'locations' => $this->data_handler->get_geographic($date_range['start'], $date_range['end'], $type, 50)
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/geographic.php';
     }
 
     public function render_devices() {
         $date_range = $this->get_date_range();
-        $type = isset($_GET['type']) ? sanitize_text_field($_GET['type']) : 'browsers';
-        $devices = $this->data_handler->get_devices($date_range['start'], $date_range['end'], $type, 20);
+        $data = array(
+            'devices' => $this->data_handler->get_devices_by_type($date_range['start'], $date_range['end']),
+            'browsers' => $this->data_handler->get_browsers($date_range['start'], $date_range['end'], 20),
+            'os' => $this->data_handler->get_operating_systems($date_range['start'], $date_range['end'], 20)
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/devices.php';
     }
 
     public function render_campaigns() {
         $date_range = $this->get_date_range();
-        $campaigns = new Jexi_Pro_Campaigns();
-        $data = $campaigns->get_campaigns_report($date_range['start'], $date_range['end']);
-        $totals = $campaigns->get_campaign_totals($date_range['start'], $date_range['end']);
-        $chart = $campaigns->get_campaign_chart_data($date_range['start'], $date_range['end']);
+        $campaigns_handler = new Jexi_Pro_Campaigns();
+        $data = array(
+            'campaigns' => $campaigns_handler->get_campaigns_report($date_range['start'], $date_range['end']),
+            'totals' => $campaigns_handler->get_campaign_totals($date_range['start'], $date_range['end']),
+            'by_medium' => $campaigns_handler->get_by_medium($date_range['start'], $date_range['end']),
+            'by_source' => $campaigns_handler->get_by_source($date_range['start'], $date_range['end'])
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/campaigns.php';
     }
 
@@ -163,30 +206,37 @@ class Jexi_Pro_Admin {
     public function render_ecommerce() {
         $date_range = $this->get_date_range();
         $ecommerce = new Jexi_Pro_Ecommerce();
-        $stats = $ecommerce->get_overview_stats($date_range['start'], $date_range['end']);
-        $by_referrer = $ecommerce->get_sales_by_referrer($date_range['start'], $date_range['end']);
-        $by_landing = $ecommerce->get_sales_by_landing_page($date_range['start'], $date_range['end']);
-        $by_campaign = $ecommerce->get_sales_by_campaign($date_range['start'], $date_range['end']);
-        $chart = $ecommerce->get_chart_data($date_range['start'], $date_range['end']);
+        $data = array(
+            'stats' => $ecommerce->get_overview_stats($date_range['start'], $date_range['end']),
+            'by_referrer' => $ecommerce->get_sales_by_referrer($date_range['start'], $date_range['end']),
+            'by_landing' => $ecommerce->get_sales_by_landing_page($date_range['start'], $date_range['end']),
+            'by_campaign' => $ecommerce->get_sales_by_campaign($date_range['start'], $date_range['end']),
+            'orders' => $ecommerce->get_recent_orders($date_range['start'], $date_range['end'], 20)
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/ecommerce.php';
     }
 
     public function render_forms() {
         $date_range = $this->get_date_range();
-        $forms = new Jexi_Pro_Form_Tracking();
-        $data = $forms->get_forms_report($date_range['start'], $date_range['end']);
-        $totals = $forms->get_form_totals($date_range['start'], $date_range['end']);
-        $chart = $forms->get_chart_data($date_range['start'], $date_range['end']);
+        $forms_handler = new Jexi_Pro_Form_Tracking();
+        $data = array(
+            'stats' => $forms_handler->get_form_totals($date_range['start'], $date_range['end']),
+            'forms' => $forms_handler->get_forms_report($date_range['start'], $date_range['end']),
+            'form_list' => $forms_handler->get_form_list(),
+            'plugins' => $forms_handler->get_active_plugins(),
+            'recent' => $forms_handler->get_recent_submissions(20)
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/forms.php';
     }
 
     public function render_clicks() {
         $date_range = $this->get_date_range();
-        $clicks = new Jexi_Pro_Click_Tracking();
-        $data = $clicks->get_clicks_report($date_range['start'], $date_range['end']);
-        $totals = $clicks->get_click_totals($date_range['start'], $date_range['end']);
-        $patterns = $clicks->get_patterns();
-        $chart = $clicks->get_chart_data($date_range['start'], $date_range['end']);
+        $clicks_handler = new Jexi_Pro_Click_Tracking();
+        $data = array(
+            'clicks' => $clicks_handler->get_clicks_report($date_range['start'], $date_range['end']),
+            'by_type' => $clicks_handler->get_click_totals($date_range['start'], $date_range['end']),
+            'downloads' => $clicks_handler->get_top_downloads($date_range['start'], $date_range['end'], 10)
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/clicks.php';
     }
 
@@ -196,21 +246,27 @@ class Jexi_Pro_Admin {
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/realtime.php';
     }
 
-    public function render_gsc() {
+    public function render_search_console() {
         $gsc = new Jexi_Pro_Google_Search_Console();
-        $is_connected = $gsc->is_connected();
         $date_range = $this->get_date_range();
 
-        $sites = array();
-        $queries = array();
-        $pages = array();
-        $totals = array();
+        $data = array(
+            'connected' => $gsc->is_connected(),
+            'auth_url' => $gsc->get_auth_url(),
+            'property' => get_option('jexi_pro_gsc_property', ''),
+            'stats' => array(),
+            'queries' => array(),
+            'pages' => array(),
+            'countries' => array(),
+            'devices' => array()
+        );
 
-        if ($is_connected) {
-            $sites = $gsc->get_sites();
-            $queries = $gsc->get_top_queries($date_range['start'], $date_range['end']);
-            $pages = $gsc->get_top_pages($date_range['start'], $date_range['end']);
-            $totals = $gsc->get_totals($date_range['start'], $date_range['end']);
+        if ($data['connected']) {
+            $data['stats'] = $gsc->get_totals($date_range['start'], $date_range['end']);
+            $data['queries'] = $gsc->get_top_queries($date_range['start'], $date_range['end']);
+            $data['pages'] = $gsc->get_top_pages($date_range['start'], $date_range['end']);
+            $data['countries'] = $gsc->get_by_country($date_range['start'], $date_range['end']);
+            $data['devices'] = $gsc->get_by_device($date_range['start'], $date_range['end']);
         }
 
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/search-console.php';
@@ -218,12 +274,16 @@ class Jexi_Pro_Admin {
 
     public function render_email_reports() {
         $email_reports = new Jexi_Pro_Email_Reports();
-        $schedules = $email_reports->get_schedules();
-        $colors = $email_reports->get_color_options();
+        $data = array(
+            'schedules' => $email_reports->get_schedules(),
+            'settings' => get_option('jexi_pro_email_settings', array()),
+            'history' => $email_reports->get_history(10)
+        );
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/email-reports.php';
     }
 
     public function render_settings() {
+        $settings = get_option('jexi_pro_settings', array());
         include JEXI_PRO_PLUGIN_DIR . 'admin/views/settings.php';
     }
 
@@ -232,14 +292,14 @@ class Jexi_Pro_Admin {
     }
 
     public function handle_gsc_callback() {
-        if (isset($_GET['page']) && $_GET['page'] === 'jexi-pro-gsc-callback' && isset($_GET['code'])) {
+        if (isset($_GET['page']) && $_GET['page'] === 'jexi-pro-search-console' && isset($_GET['code'])) {
             $gsc = new Jexi_Pro_Google_Search_Console();
             $result = $gsc->exchange_code(sanitize_text_field($_GET['code']));
 
             if (is_wp_error($result)) {
-                wp_redirect(admin_url('admin.php?page=jexi-pro-gsc&error=1'));
+                wp_redirect(admin_url('admin.php?page=jexi-pro-search-console&error=1'));
             } else {
-                wp_redirect(admin_url('admin.php?page=jexi-pro-gsc&connected=1'));
+                wp_redirect(admin_url('admin.php?page=jexi-pro-search-console&connected=1'));
             }
             exit;
         }

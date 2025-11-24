@@ -360,6 +360,24 @@ class Jexi_Pro_Email_Reports {
     }
 
     /**
+     * Get email history
+     */
+    public function get_history($limit = 20) {
+        global $wpdb;
+        $schedules_table = Jexi_Pro_Database::get_table('email_schedules');
+
+        // For now, return schedules with last_sent populated as history
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT id, name as schedule_name, last_sent as sent_at, 'sent' as status
+            FROM {$schedules_table}
+            WHERE last_sent IS NOT NULL
+            ORDER BY last_sent DESC
+            LIMIT %d",
+            $limit
+        ));
+    }
+
+    /**
      * Get color options
      */
     public function get_color_options() {

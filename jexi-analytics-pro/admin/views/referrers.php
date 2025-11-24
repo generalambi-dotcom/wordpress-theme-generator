@@ -90,7 +90,7 @@
                             <td class="jexi-num"><?php echo number_format($ref->visitors); ?></td>
                             <td class="jexi-num"><?php echo number_format($ref->sessions); ?></td>
                             <td class="jexi-num"><?php echo number_format($ref->total_views ?? 0); ?></td>
-                            <td class="jexi-num"><?php echo $this->format_duration($ref->avg_duration ?? 0); ?></td>
+                            <td class="jexi-num"><?php echo jexi_pro_format_duration($ref->avg_duration ?? 0); ?></td>
                             <td class="jexi-num"><?php echo round($ref->bounce_rate ?? 0, 1); ?>%</td>
                             <td class="jexi-actions">
                                 <a href="#" class="jexi-solo-report-btn" data-type="referrer" data-id="<?php echo esc_attr($ref->referrer_domain); ?>" title="<?php _e('View Solo Report', 'jexi-analytics-pro'); ?>">

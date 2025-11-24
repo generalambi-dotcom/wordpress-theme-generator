@@ -164,23 +164,61 @@ class Jexi_Pro_Click_Tracking {
     }
 
     /**
-     * Get click totals
+     * Get click totals by type
      */
     public function get_click_totals($start_date, $end_date) {
         global $wpdb;
         $clicks_table = Jexi_Pro_Database::get_table('clicks');
 
-        return $wpdb->get_row($wpdb->prepare(
-            "SELECT
-                COUNT(*) as total_clicks,
-                COUNT(DISTINCT session_id) as unique_clicks,
-                COUNT(DISTINCT visitor_id) as visitors,
-                SUM(is_external) as external_clicks,
-                SUM(is_download) as downloads
+        $results = $wpdb->get_results($wpdb->prepare(
+            "SELECT click_type, COUNT(*) as count
             FROM {$clicks_table}
-            WHERE created_at BETWEEN %s AND %s",
+            WHERE created_at BETWEEN %s AND %s
+            GROUP BY click_type",
             $start_date . ' 00:00:00',
             $end_date . ' 23:59:59'
+        ));
+
+        $totals = array(
+            'external' => 0,
+            'download' => 0,
+            'email' => 0,
+            'phone' => 0,
+            'affiliate' => 0
+        );
+
+        foreach ($results as $row) {
+            if (isset($totals[$row->click_type])) {
+                $totals[$row->click_type] = intval($row->count);
+            }
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Get top downloads
+     */
+    public function get_top_downloads($start_date, $end_date, $limit = 10) {
+        global $wpdb;
+        $clicks_table = Jexi_Pro_Database::get_table('clicks');
+
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT
+                click_url,
+                click_text,
+                file_extension,
+                COUNT(*) as clicks,
+                COUNT(DISTINCT visitor_id) as unique_visitors
+            FROM {$clicks_table}
+            WHERE created_at BETWEEN %s AND %s
+            AND click_type = 'download'
+            GROUP BY click_url
+            ORDER BY clicks DESC
+            LIMIT %d",
+            $start_date . ' 00:00:00',
+            $end_date . ' 23:59:59',
+            $limit
         ));
     }
 

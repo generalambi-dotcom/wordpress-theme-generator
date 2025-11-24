@@ -70,7 +70,7 @@
                                 </div>
                             </td>
                             <td class="jexi-num"><?php echo number_format($loc->sessions); ?></td>
-                            <td class="jexi-num"><?php echo $this->format_duration($loc->avg_duration ?? 0); ?></td>
+                            <td class="jexi-num"><?php echo jexi_pro_format_duration($loc->avg_duration ?? 0); ?></td>
                             <td class="jexi-actions">
                                 <a href="#" class="jexi-solo-report-btn" data-type="country" data-id="<?php echo esc_attr($loc->country_code); ?>" title="<?php _e('View Solo Report', 'jexi-analytics-pro'); ?>">
                                     <span class="dashicons dashicons-chart-bar"></span>

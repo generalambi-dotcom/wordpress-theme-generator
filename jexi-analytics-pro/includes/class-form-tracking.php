@@ -207,6 +207,53 @@ class Jexi_Pro_Form_Tracking {
     }
 
     /**
+     * Get list of forms
+     */
+    public function get_form_list() {
+        global $wpdb;
+        $forms_table = Jexi_Pro_Database::get_table('form_submissions');
+
+        return $wpdb->get_results(
+            "SELECT DISTINCT form_id, form_name, form_plugin
+            FROM {$forms_table}
+            WHERE form_id IS NOT NULL AND form_id != ''
+            ORDER BY form_name ASC"
+        );
+    }
+
+    /**
+     * Get active form plugins
+     */
+    public function get_active_plugins() {
+        global $wpdb;
+        $forms_table = Jexi_Pro_Database::get_table('form_submissions');
+
+        $results = $wpdb->get_col(
+            "SELECT DISTINCT form_plugin FROM {$forms_table} WHERE form_plugin IS NOT NULL"
+        );
+
+        return $results ?: array();
+    }
+
+    /**
+     * Get recent submissions
+     */
+    public function get_recent_submissions($limit = 20) {
+        global $wpdb;
+        $forms_table = Jexi_Pro_Database::get_table('form_submissions');
+        $sessions_table = Jexi_Pro_Database::get_table('sessions');
+
+        return $wpdb->get_results($wpdb->prepare(
+            "SELECT f.*, s.country_code, s.country_name
+            FROM {$forms_table} f
+            LEFT JOIN {$sessions_table} s ON f.session_id = s.session_id
+            ORDER BY f.created_at DESC
+            LIMIT %d",
+            $limit
+        ));
+    }
+
+    /**
      * Get supported form plugins
      */
     public function get_supported_plugins() {
